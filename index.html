@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HydroBuddy Pro</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background: #e0f2fe;
+            color: #0369a1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        .card {
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            max-width: 350px;
+            width: 100%;
+        }
+
+        h1 {
+            margin-bottom: 5px;
+            color: #0284c7;
+        }
+
+        .total-display {
+            font-size: 3rem;
+            font-weight: bold;
+            color: #0284c7;
+            margin: 20px 0;
+        }
+
+        .btn-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        button {
+            padding: 12px;
+            border: none;
+            border-radius: 10px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+
+        button:active {
+            transform: scale(0.95);
+        }
+
+        .btn-water {
+            background: #38bdf8;
+            color: white;
+            font-size: 1rem;
+        }
+
+        .btn-whatsapp {
+            background: #25D366;
+            color: white;
+            grid-column: span 2;
+            font-size: 1rem;
+            margin-top: 10px;
+        }
+
+        .btn-reset {
+            background: #ef4444;
+            color: white;
+            grid-column: span 2;
+            font-size: 0.9rem;
+            margin-top: 15px;
+            opacity: 0.7;
+        }
+
+        .status-banner {
+            margin-bottom: 15px;
+            padding: 10px;
+            border-radius: 10px;
+            font-size: 0.85rem;
+            font-weight: bold;
+        }
+
+        .status-granted {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .status-prompt {
+            background: #ffedd5;
+            color: #9a3412;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="card">
+        <h1>💧 HydroBuddy Pro</h1>
+        <p>Track your hydration intake daily</p>
+
+        <div id="statusBanner" class="status-banner status-prompt" onclick="requestPermission()">
+            🔔 Click here to enable reminders
+        </div>
+
+        <div class="total-display"><span id="total">0</span> ml</div>
+
+        <div class="btn-group">
+            <button class="btn-water" onclick="addWater(250)">+ 250 ml 🥤</button>
+            <button class="btn-water" onclick="addWater(500)">+ 500 ml 🍼</button>
+            <button class="btn-whatsapp" onclick="shareToWhatsApp()">📢 Share on WhatsApp</button>
+            <button class="btn-reset" onclick="resetTracker()">Reset Tracker</button>
+        </div>
+    </div>
+
+    <script>
+        let totalWater = parseInt(localStorage.getItem('waterTotal')) || 0;
+        document.getElementById('total').innerText = totalWater;
+
+        // 1. Register Service Worker for Background Tasks
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js')
+                .then(reg => {
+                    console.log('Service Worker Registered!', reg);
+                    updateBanner();
+                }).catch(err => console.error('Service Worker registration failed:', err));
+        }
+
+        // 2. Request Notification Permission
+        function requestPermission() {
+            if (!('Notification' in window)) return alert('This browser does not support notifications.');
+
+            Notification.requestPermission().then(permission => {
+                updateBanner();
+                if (permission === 'granted') {
+                    // Trigger a test interval notification (60 seconds for demonstration)
+                    scheduleTestNotification();
+                }
+            });
+        }
+
+        function updateBanner() {
+            const banner = document.getElementById('statusBanner');
+            if (Notification.permission === 'granted') {
+                banner.innerText = "✅ Reminders are Active (Every Hour)";
+                banner.className = "status-banner status-granted";
+                banner.onclick = null;
+            } else if (Notification.permission === 'denied') {
+                banner.innerText = "❌ Blocked. Reset permissions in browser address bar.";
+                banner.className = "status-banner";
+                banner.style.background = "#fee2e2";
+                banner.style.color = "#991b1b";
+            }
+        }
+
+        // 3. Application core functions
+        function addWater(amount) {
+            totalWater += amount;
+            document.getElementById('total').innerText = totalWater;
+            localStorage.setItem('waterTotal', totalWater);
+        }
+
+        function resetTracker() {
+            if (confirm("Reset today's count?")) {
+                totalWater = 0;
+                document.getElementById('total').innerText = totalWater;
+                localStorage.setItem('waterTotal', totalWater);
+            }
+        }
+
+        function shareToWhatsApp() {
+            const text = `💧 *My Hydration Update!* \nI have consumed *${totalWater} ml* of water today.`;
+            window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
+        }
+
+        // Simulating background reminders when app is active or in background
+        function scheduleTestNotification() {
+            setInterval(() => {
+                if (Notification.permission === 'granted' && navigator.serviceWorker.ready) {
+                    navigator.serviceWorker.ready.then(registration => {
+                        registration.showNotification('💧 Time to Drink Water!', {
+                            body: 'Keep your body hydrated. Log your water intake now!',
+                            icon: 'https://cdn-icons-png.flaticon.com/512/3100/3100561.png',
+                            vibrate: [200, 100, 200]
+                        });
+                    });
+                }
+            }, 3600000); // 3,600,000 ms = 1 Hour
+        }
+
+        // Check banner on load
+        updateBanner();
+    </script>
+</body>
+
+</html>
